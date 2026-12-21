@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://staxbern.github.io/mail-doctor/sitemap.xml

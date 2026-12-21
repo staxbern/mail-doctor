@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Почта-Доктор: проверка MX, SPF, DMARC и DKIM домена</title>
+<meta name="description" content="Проверьте почтовые DNS-записи домена: MX, SPF, DMARC и DKIM через Cloudflare DNS-over-HTTPS. Понятный вердикт, разбор политик и советы, что исправить, чтобы письма вашего домена не подделывали.">
+<meta name="keywords" content="проверить mx домена, проверить spf, проверить dmarc, dmarc p=none, dkim selector проверить, почтовые записи домена, защита домена от подделки писем, spf dmarc настройка, mail doctor">
+<meta property="og:title" content="Почта-Доктор: MX, SPF, DMARC и DKIM домена">
+<meta property="og:description" content="Введите домен и узнайте, настроены ли MX, SPF, DMARC и DKIM. Проверка через DoH в браузере, без регистрации.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://staxbern.github.io/mail-doctor/">
+<link rel="canonical" href="https://staxbern.github.io/mail-doctor/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23050b16'/%3E%3Crect x='10' y='16' width='44' height='32' rx='6' fill='none' stroke='%2322d3ee' stroke-width='5'/%3E%3Cpath d='M12 21l20 15 20-15' fill='none' stroke='%23fb923c' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#050b16;--bg2:#0b1426;--panel:#0f1c33;--panel2:#152645;--line:rgba(103,232,249,.16);--ink:#f0f9ff;--muted:#94a3b8;--dim:#64748b;--acc:#22d3ee;--cta:#fb923c;--ok:#34d399;--bad:#fb7185;--warn:#fbbf24;--radius:16px;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;--font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(700px 320px at 85% -5%,rgba(34,211,238,.14),transparent 70%),radial-gradient(500px 300px at 0% 35%,rgba(251,146,60,.08),transparent 70%),var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.55;min-height:100vh;overflow-x:hidden}
+a{color:inherit;text-decoration:none}button,input{font:inherit;color:inherit;cursor:pointer}::selection{background:var(--acc);color:#04212b}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+header.top{position:sticky;top:0;z-index:20;background:rgba(5,11,22,.9);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:10px;padding:12px 0}
+.logo{display:inline-flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.02em}.logo-mark{width:32px;height:32px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center}.logo-mark svg{width:21px;height:21px}.logo em{font-style:normal;color:var(--acc)}
+.top .spacer{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border-radius:12px;font-weight:700;font-size:14.5px;border:1px solid transparent;cursor:pointer;transition:transform .12s,background .2s,border-color .2s;text-align:center}.btn:hover{transform:translateY(-1px)}.btn:disabled{opacity:.55;cursor:wait;transform:none}.btn-cta{background:var(--cta);color:#2b1000}.btn-cta:hover{background:#fdba74}.btn-acc{background:var(--acc);color:#04212b}.btn-acc:hover{background:#67e8f9}.btn-ghost{background:transparent;color:var(--ink);border-color:var(--line)}.btn-ghost:hover{border-color:var(--acc);color:var(--acc)}.btn-sm{padding:9px 13px;font-size:13px;border-radius:10px}.btn.done{border-color:rgba(52,211,153,.55);color:var(--ok)}.row{display:flex;flex-wrap:wrap;gap:8px}
+.hero{padding:34px 0 18px}.kicker{font-family:var(--mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-weight:700;margin:0 0 8px}
+h1{font-size:clamp(1.9rem,5vw,2.9rem);line-height:1.06;letter-spacing:-.03em;margin:0 0 14px;font-weight:800;max-width:880px;text-wrap:balance}h1 em{font-style:normal;color:var(--acc)}
+.lead{color:#cbd5e1;font-size:clamp(1rem,1.6vw,1.12rem);margin:0;max-width:780px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:16px;min-width:0}.card h2{font-size:1.15rem;margin:0 0 5px;letter-spacing:-.01em}.card .sub{color:var(--muted);font-size:13px;margin:0 0 14px}
+.qrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.65fr) auto;gap:10px;align-items:end}.field{min-width:0}.field label.lbl{display:block;font-size:13px;font-weight:700;color:#dbe3ee;margin-bottom:5px}.input{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:15px;outline:none;color:var(--ink);display:block}.input:focus{border-color:var(--acc)}.input.err{border-color:var(--bad)}
+.hint{color:var(--dim);font-size:12px;margin:6px 0 0;line-height:1.5}.hint.bad{color:var(--bad)}
+.samples{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center}.sample{background:none;border:1px dashed var(--line);border-radius:8px;padding:5px 9px;font-size:12px;font-weight:600;color:var(--muted);transition:border-color .15s,color .15s}.sample:hover{border-color:var(--acc);color:var(--acc)}
+.progress{height:7px;border-radius:999px;background:var(--bg2);border:1px solid var(--line);overflow:hidden;margin:12px 0 0;display:none}.progress.show{display:block}.progress i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s ease}
+.placeholder{border:1px dashed var(--line);border-radius:14px;padding:26px 18px;text-align:center;color:var(--muted);font-size:14px;background:var(--bg2);line-height:1.6}.placeholder b{display:block;color:#fff;font-size:15px;margin-bottom:4px}.placeholder.err{border-color:rgba(251,113,133,.45);color:#fecdd3}
+.verdict{display:none;margin-bottom:14px;padding:14px 15px;border-radius:13px;border:1px solid var(--line);background:var(--bg2);font-size:13.5px;color:#cbd5e1;line-height:1.6}.verdict.show{display:block}.verdict.ok{border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.06)}.verdict.warn{border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.06)}.verdict.bad{border-color:rgba(251,113,133,.45);background:rgba(251,113,133,.06)}.verdict > b{display:block;color:#fff;font-size:15.5px;margin-bottom:4px}.verdict p{margin:0 0 8px}.verdict p:last-child{margin:0}.verdict ul{margin:6px 0 0;padding-left:20px}.verdict li{margin:2px 0}
+.domain-line{font-family:var(--mono);font-size:12px;color:var(--muted);margin:0 0 10px;word-break:break-all}.domain-line b{color:#dbe3ee}
+.recs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:12px}.rec{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}.rec.ok{border-color:rgba(52,211,153,.32)}.rec.warn{border-color:rgba(251,191,36,.35)}.rec.bad{border-color:rgba(251,113,133,.42)}.rec.info{border-color:var(--line)}.rec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}.rec-head h3{font-size:15px;font-weight:800;margin:0;letter-spacing:-.01em}.tag{font-family:var(--mono);font-size:10px;font-weight:700;border-radius:7px;padding:2px 7px;border:1px solid var(--line);white-space:nowrap;background:var(--panel)}.tag.ok{color:var(--ok);border-color:rgba(52,211,153,.4)}.tag.warn{color:var(--warn);border-color:rgba(251,191,36,.35)}.tag.bad{color:var(--bad);border-color:rgba(251,113,133,.4)}.tag.info{color:var(--acc);border-color:rgba(34,211,238,.3)}
+.rec .records{font-family:var(--mono);font-size:11.5px;line-height:1.6;color:#a5f3fc;background:#071120;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin:0 0 8px;white-space:pre-wrap;word-break:break-all}.rec .records.empty{color:var(--dim)}.rec .expl{margin:0;font-size:13px;color:#cbd5e1;line-height:1.55}.rec .expl b{color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.recs-title{font-size:13px;font-weight:700;color:#dbe3ee;margin:14px 0 8px}
+.tips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:4px 0 16px}.tips .item{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:16px}.tips h3{font-size:15px;margin:0 0 6px}.tips p{margin:0;color:#b6c2d4;font-size:13.5px}.tips a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}
+.faq details{background:var(--bg2);border:1px solid var(--line);border-radius:13px;padding:0 15px;margin-bottom:8px}.faq details[open]{border-color:rgba(34,211,238,.35)}.faq summary{cursor:pointer;list-style:none;padding:13px 26px 13px 0;font-weight:700;font-size:14.5px;position:relative}.faq summary::-webkit-details-marker{display:none}.faq summary::after{content:"+";position:absolute;right:0;top:50%;transform:translateY(-50%);color:var(--acc);font-size:20px}.faq details[open] summary::after{content:"−"}.faq .a{color:#cbd5e1;font-size:13.5px;padding:0 0 14px;line-height:1.6}.faq .a p{margin:0 0 8px}.faq .a p:last-child{margin:0}.faq .a a{color:var(--acc);text-decoration:underline;text-underline-offset:2px}.faq .a code{font-family:var(--mono);font-size:11.5px;color:#a5f3fc;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:1px 4px;word-break:break-all}
+.cta-box{padding:20px;border-radius:16px;border:1px solid rgba(251,146,60,.4);background:linear-gradient(150deg,#13233d,#0a1222);display:flex;align-items:center;gap:18px;justify-content:space-between;flex-wrap:wrap;margin-bottom:16px}.cta-box .txt{flex:1;min-width:250px}.cta-box b{display:block;font-size:1.15rem;margin-bottom:4px}.cta-box p{margin:0;color:#cbd5e1;font-size:13.5px}
+.links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.glink{display:flex;flex-direction:column;gap:3px;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:13px 14px;transition:border-color .15s}.glink:hover{border-color:var(--acc)}.glink b{font-size:14px}.glink span{color:var(--muted);font-size:12.5px}
+footer{margin-top:26px;border-top:1px solid var(--line);padding:20px 0 34px;color:var(--dim);font-size:12.5px;line-height:1.8}footer a{color:var(--muted);text-decoration:underline;text-underline-offset:2px}footer a:hover{color:var(--acc)}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(max-width:860px){.qrow{grid-template-columns:minmax(0,1fr)}.recs{grid-template-columns:minmax(0,1fr)}.tips{grid-template-columns:minmax(0,1fr)}.links{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.links{grid-template-columns:minmax(0,1fr)}.top .btn-ghost{display:none}.top .logo em{display:none}.hero{padding-top:24px}.card{padding:16px}.cta-box{padding:16px}.logo{font-size:16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Почта-Доктор","url":"https://staxbern.github.io/mail-doctor/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":"ru-RU","description":"Проверка почтовых DNS-записей домена MX, SPF, DMARC и DKIM через Cloudflare DNS-over-HTTPS: вердикт, разбор политик и советы.","offers":{"@type":"Offer","price":"0","priceCurrency":"RUB"}}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"Что проверяет Почта-Доктор?","acceptedAnswer":{"@type":"Answer","text":"MX-записи (принимает ли домен почту), SPF (каким серверам разрешено отправлять письма), DMARC (что делать получателям с поддельными письмами) и по желанию DKIM-запись по выбранному селектору. Запросы идут через Cloudflare DNS-over-HTTPS из вашего браузера."}},
+{"@type":"Question","name":"Почему важны SPF и DMARC?","acceptedAnswer":{"@type":"Answer","text":"Без SPF и DMARC злоумышленники могут отправлять письма с поддельным адресом вашего домена. SPF перечисляет разрешённые почтовые серверы, а DMARC говорит получателю, отклонять или помещать в спам письма, не прошедшие проверку, и присылает отчёты."}},
+{"@type":"Question","name":"Что значит DMARC p=none?","acceptedAnswer":{"@type":"Answer","text":"Это режим мониторинга: письма с вашего домена проверяются, отчёты собираются, но получатели не отклоняют и не карантинят поддельные письма. Для защиты лучше перейти на p=quarantine или p=reject, когда убедитесь, что все легитимные рассылки проходят проверку."}},
+{"@type":"Question","name":"Где менять MX, SPF, DMARC и DKIM?","acceptedAnswer":{"@type":"Answer","text":"В панели управления DNS у регистратора домена или почтового провайдера. Не удаляйте существующие MX и TXT-записи, пока не убедитесь, что почта продолжает работать: изменения могут примениться не сразу из-за TTL."}}]}
+</script>
+</head>
+<body>
+<header class="top"><div class="wrap top-in">
+  <a class="logo" href="#top"><span class="logo-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="10" y="16" width="44" height="32" rx="6" fill="none" stroke="#22d3ee" stroke-width="5"/><path d="M12 21l20 15 20-15" fill="none" stroke="#fb923c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Почта<em>-Доктор</em></span></a>
+  <div class="spacer"></div>
+  <a class="btn btn-ghost btn-sm" href="https://staxbern.github.io/tools/" target="_blank" rel="noopener">Все проекты</a>
+  <a class="btn btn-cta btn-sm" href="https://t.me/trust_vpn_robot?start=seo" target="_blank" rel="noopener sponsored">3 дня бесплатно</a>
+</div></header>
+
+<main class="wrap" id="top">
+  <section class="hero">
+    <p class="kicker">MX · SPF · DMARC · DKIM · Cloudflare DoH · без регистрации</p>
+    <h1>Проверьте <em>почтовые записи</em> домена</h1>
+    <p class="lead">Почта-Доктор покажет, принимает ли домен почту, какие серверы имеют право отправлять письма (SPF), что делать с поддельными письмами (DMARC) и настроен ли DKIM. Запросы идут через Cloudflare DNS-over-HTTPS прямо из вашего браузера.</p>
+  </section>
+
+  <section class="card">
+    <h2>Проверка домена</h2>
+    <p class="sub">Введите домен без https:// и слэшей. Селектор DKIM можно не указывать: без него DKIM не проверяется.</p>
+    <div class="qrow">
+      <div class="field">
+        <label class="lbl" for="domain">Домен</label>
+        <input class="input" id="domain" type="text" placeholder="например, example.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="field">
+        <label class="lbl" for="selector">Селектор DKIM <span style="font-weight:400;color:var(--dim)">(необязательно)</span></label>
+        <input class="input" id="selector" type="text" placeholder="default, google, s1" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <button type="button" class="btn btn-acc" id="runBtn" style="height:44px">Проверить</button>
+    </div>
+    <p class="hint" id="domHint">Например, example.com или sub.example.com. Домен может быть любой: это публичные DNS-записи.</p>
+    <div class="samples"><span style="font-size:12px;color:var(--dim);align-self:center">Примеры:</span>
+      <button type="button" class="sample" data-d="google.com">google.com</button>
+      <button type="button" class="sample" data-d="github.com">github.com</button>
+      <button type="button" class="sample" data-d="yandex.ru">yandex.ru</button>
+      <button type="button" class="sample" data-d="example.com">example.com</button>
+    </div>
+    <div class="progress" id="prog" aria-hidden="true"><i></i></div>
+  </section>
+
+  <section class="card" id="resultCard" aria-live="polite">
+    <h2>Результат</h2>
+    <p class="sub">Проверяем публичные DNS-записи через Cloudflare DoH: MX, SPF в TXT, DMARC в _dmarc, DKIM в &lt;селектор&gt;._domainkey.</p>
+    <div id="resultBody"><div class="placeholder"><b>Введите домен</b>Нажмите «Проверить», и здесь появятся MX, SPF, DMARC и DKIM с вердиктом и советами.</div></div>
+  </section>
+
+  <section class="tips">
+    <div class="item"><h3>SPF: кто может отправлять письма</h3><p>TXT-запись вида <code style="font-family:var(--mono);font-size:11.5px;color:#a5f3fc">v=spf1 ... ~all</code> перечисляет серверы, которым разрешено отправлять письма от вашего домена. Механизм <b>+all</b> разрешает всем: это хуже, чем отсутствие SPF.</p></div>
+    <div class="item"><h3>DMARC: что делать с подделками</h3><p><b>p=none</b> только собирает отчёты, письма не блокируются. <b>p=quarantine</b> отправляет подозрительные письма в спам, <b>p=reject</b> отклоняет. Переходите к более строгой политике после проверки отчётов.</p></div>
+    <div class="item"><h3>DKIM: подпись писем</h3><p>DKIM-запись лежит по адресу <code style="font-family:var(--mono);font-size:11.5px;color:#a5f3fc">&lt;селектор&gt;._domainkey.домен</code>. Селектор выдаёт почтовый провайдер. Пустой ключ <b>p=</b> означает, что ключ отозван.</p></div>
+  </section>
+
+  <section class="faq">
+    <h2 style="font-size:1.2rem;margin:0 0 10px">Частые вопросы о почтовых записях</h2>
+    <details><summary>Что проверяет Почта-Доктор?</summary><div class="a"><p>MX-записи (принимает ли домен почту), SPF (каким серверам разрешено отправлять письма), DMARC (что делать получателям с поддельными письмами) и по желанию DKIM-запись по выбранному селектору. Запросы идут через Cloudflare DNS-over-HTTPS из вашего браузера.</p></div></details>
+    <details><summary>Почему важны SPF и DMARC?</summary><div class="a"><p>Без SPF и DMARC злоумышленники могут отправлять письма с поддельным адресом вашего домена. SPF перечисляет разрешённые почтовые серверы, а DMARC говорит получателю, отклонять или помещать в спам письма, не прошедшие проверку, и присылает отчёты.</p></div></details>
+    <details><summary>Что значит DMARC p=none?</summary><div class="a"><p>Это режим мониторинга: письма с вашего домена проверяются, отчёты собираются, но получатели не отклоняют и не карантинят поддельные письма. Для защиты лучше перейти на <code>p=quarantine</code> или <code>p=reject</code>, когда убедитесь, что все легитимные рассылки проходят проверку.</p></div></details>
+    <details><summary>Где менять MX, SPF, DMARC и DKIM?</summary><div class="a"><p>В панели управления DNS у регистратора домена или почтового провайдера. Не удаляйте существующие MX и TXT-записи, пока не убедитесь, что почта продолжает работать: изменения могут примениться не сразу из-за TTL.</p></div></details>
+  </section>
+
+  <div class="cta-box">
+    <div class="txt">
+      <b>Не хотите, чтобы трафик видел провайдер?</b>
+      <p>Trust VPN: 40+ серверов в 9 странах, протоколы VLESS Reality, gRPC и Hysteria2, бесплатный тест на 3 дня. Оплата СБП, картами или криптовалютой.</p>
+    </div>
+    <div class="row">
+      <a class="btn btn-cta" href="https://t.me/trust_vpn_robot?start=seo" target="_blank" rel="noopener sponsored">Открыть @trust_vpn_robot</a>
+      <a class="btn btn-ghost" href="https://staxbern.github.io/dns-doctor/" target="_blank" rel="noopener">DNS-Доктор</a>
+      <a class="btn btn-ghost" href="https://staxbern.github.io/privacy-doctor/" target="_blank" rel="noopener">Приватность-Доктор</a>
+    </div>
+  </div>
+
+  <section>
+    <h2 style="font-size:1.2rem;margin:0 0 10px">Связанные инструменты</h2>
+    <div class="links">
+      <a class="glink" href="https://staxbern.github.io/dns-doctor/" target="_blank" rel="noopener"><b>DNS-Доктор</b><span>Проверка DoH-резолверов и фильтрации домена</span></a>
+      <a class="glink" href="https://staxbern.github.io/tools/clock-doctor.html" target="_blank" rel="noopener"><b>Часы-Доктор</b><span>Проверка точности времени для TLS и VPN</span></a>
+      <a class="glink" href="https://staxbern.github.io/tools/leak-doctor.html" target="_blank" rel="noopener"><b>Утечка-Доктор</b><span>Проверка пароля по базе Pwned Passwords</span></a>
+      <a class="glink" href="https://staxbern.github.io/tools/vault-master.html" target="_blank" rel="noopener"><b>Сейф-Мастер</b><span>Шифрование конфигов и заметок паролем</span></a>
+      <a class="glink" href="https://staxbern.github.io/ipv6-doctor/" target="_blank" rel="noopener"><b>IPv6-Доктор</b><span>Проверка IPv6 и утечек WebRTC</span></a>
+      <a class="glink" href="https://staxbern.github.io/tools/" target="_blank" rel="noopener"><b>Все проекты</b><span>Хаб всех инструментов</span></a>
+    </div>
+  </section>
+
+  <footer>
+    <div>Почта-Доктор · проверка MX, SPF, DMARC и DKIM домена. <a href="https://staxbern.github.io/tools/" target="_blank" rel="noopener">Все проекты</a> · <a href="https://github.com/staxbern/mail-doctor" target="_blank" rel="noopener">GitHub</a></div>
+  </footer>
+</main>
+
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var DOH='https://cloudflare-dns.com/dns-query?';
+var running=false;
+
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function normalizeDomain(raw){
+ var s=String(raw||'').trim().toLowerCase();
+ if(!s) return {err:'Введите домен, например example.com'};
+ s=s.replace(/^[a-z][a-z0-9+.-]*:\/\//,'').split('/')[0].split('?')[0].split('#')[0];
+ s=s.replace(/:\d+$/,'').replace(/\.$/,'');
+ if(!s||s.indexOf('@')>=0||/\s/.test(s)) return {err:'Домен не должен содержать пробелы и @'};
+ try{ s=new URL('http://'+s).hostname; }catch(e){ return {err:'Не удалось разобрать домен. Пример: example.com'}; }
+ if(s.length>253) return {err:'Слишком длинный домен'};
+ if(!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(s)) return {err:'Похоже на опечатку. Пример корректного домена: example.com'};
+ return {domain:s};
+}
+function normalizeSelector(raw){
+ var s=String(raw||'').trim().toLowerCase();
+ if(!s) return {ok:true,value:''};
+ if(!/^[a-z0-9](?:[a-z0-9._-]{0,61}[a-z0-9])?$/.test(s)) return {ok:false,error:'Селектор DKIM: буквы, цифры, дефис, точка или подчёркивание, до 63 символов.'};
+ return {ok:true,value:s};
+}
+function doh(name,type){
+ var ctrl=new AbortController();
+ var timer=setTimeout(function(){ try{ctrl.abort();}catch(e){} },7000);
+ var url=DOH+'name='+encodeURIComponent(name)+'&type='+encodeURIComponent(type);
+ return fetch(url,{headers:{accept:'application/dns-json'},cache:'no-store',signal:ctrl.signal})
+  .then(function(r){ clearTimeout(timer); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+  .catch(function(e){ clearTimeout(timer); throw e; });
+}
+function cleanTxt(data){
+ var parts=[], re=/"([^"]*)"/g, m;
+ while((m=re.exec(String(data||'')))) parts.push(m[1]);
+ var out=parts.length?parts.join(''):String(data||'');
+ return out.replace(/\s+/g,' ').trim();
+}
+function answers(j,type){ return (j&&Array.isArray(j.Answer)?j.Answer:[]).filter(function(a){return a.type===type;}).map(function(a){return a.data;}); }
+
+function analyzeMx(records){
+ if(!records.length){
+  return {status:'warn',tag:'не найдены',records:[],expl:'<b>MX-записи не найдены.</b> Домен может не принимать почту. Если почта не нужна, это нормально; если нужна, проверьте настройки у почтового провайдера.'};
+ }
+ var parsed=records.map(function(r){ var p=String(r).trim().split(/\s+/); return {prio:parseInt(p[0],10)||0,host:(p[1]||'').replace(/\.$/,'')}; });
+ var isNull=parsed.every(function(x){return !x.host;});
+ parsed.sort(function(a,b){return a.prio-b.prio;});
+ var lines=parsed.map(function(x){return x.prio+' '+(x.host||'.');});
+ if(isNull){
+  return {status:'info',tag:'Null MX',records:lines,expl:'<b>Null MX (0 .):</b> домен явно заявляет, что не принимает почту. Это корректная настройка для доменов без почты, но если ящики должны работать, запись нужно заменить.'};
+ }
+ return {status:'ok',tag:'есть',records:lines,expl:'<b>Домен принимает почту.</b> Почтовые серверы перечислены в порядке приоритета: чем меньше число, тем выше приоритет.'};
+}
+function analyzeSpf(txts){
+ var spf=null;
+ for(var i=0;i<txts.length;i++){ var t=txts[i].trim(); if(/^v=spf1(?:\s|$)/i.test(t)){ spf=t; break; } }
+ if(!spf){
+  return {status:'warn',tag:'не найден',records:[],expl:'<b>SPF не настроен.</b> Любой сервер может отправлять письма от вашего домена. Добавьте TXT-запись <code style="font-family:var(--mono);font-size:11.5px;color:#a5f3fc">v=spf1 ... ~all</code> с адресами ваших почтовых серверов.'};
+ }
+ var allM=spf.match(/(?:^|\s)([+\-~?]?)all(?:\s|$)/i);
+ var all=allM?(allM[1]||'+')+'all':null;
+ var includes=(spf.match(/(?:^|\s)include:/gi)||[]).length;
+ var extra='';
+ if(includes>8) extra=' В записи много include ('+includes+'): следите, чтобы не превысить лимит DNS-запросов (10).';
+ if(all==='+all'){
+  return {status:'bad',tag:'+all',records:[spf],expl:'<b>SPF разрешает отправку всем (+all).</b> Такая запись не защищает домен: поддельные письма будут проходить проверку SPF. Замените на <code style="font-family:var(--mono);font-size:11.5px;color:#a5f3fc">~all</code> или <code style="font-family:var(--mono);font-size:11.5px;color:#a5f3fc">-all</code>.'+extra};
+ }
+ if(all==='-all'){
+  return {status:'ok',tag:'-all',records:[spf],expl:'<b>SPF настроен строго (-all).</b> Письма с серверов, не указанных в записи, должны отклоняться. Убедитесь, что все ваши рассылки и формы входят в список.'+extra};
+ }
+ if(all==='~all'){
+  return {status:'ok',tag:'~all',records:[spf],expl:'<b>SPF настроен (~all).</b> Письма с посторонних серверов получат мягкий отказ: обычно попадают в спам или помечаются. Это рабочий вариант.'+extra};
+ }
+ if(all==='?all'){
+  return {status:'warn',tag:'?all',records:[spf],expl:'<b>SPF в нейтральном режиме (?all).</b> Проверка почти не влияет на решение получателя. Лучше использовать ~all или -all.'+extra};
+ }
+ return {status:'warn',tag:'без all',records:[spf],expl:'<b>В SPF нет механизма all.</b> Добавьте ~all или -all в конец записи, чтобы указать, что делать с письмами с других серверов.'+extra};
+}
+function analyzeDmarc(txts){
+ var dmarc=null;
+ for(var i=0;i<txts.length;i++){ var t=txts[i].trim(); if(/^v=DMARC1\s*;/i.test(t)){ dmarc=t; break; } }
+ if(!dmarc){
+  return {status:'warn',tag:'не найден',records:[],expl:'<b>DMARC не настроен.</b> Получатели не знают, что делать с поддельными письмами от вашего домена. Добавьте TXT-запись <code style="font-family:var(--mono);font-size:11.5px;color:#a5f3fc">_dmarc</code> вида <code style="font-family:var(--mono);font-size:11.5px;color:#a5f3fc">v=DMARC1; p=none; rua=mailto:you@example.com</code> и потом ужесточайте политику.'};
+ }
+ var tags={};
+ dmarc.split(';').forEach(function(part){ var eq=part.indexOf('='); if(eq<0) return; var k=part.slice(0,eq).trim().toLowerCase(), v=part.slice(eq+1).trim(); if(k) tags[k]=v; });
+ var p=(tags.p||'').toLowerCase();
+ var pct=tags.pct?parseInt(tags.pct,10):100;
+ var extra='';
+ if(!isNaN(pct)&&pct<100) extra=' Указано pct='+pct+': политика применяется не ко всем письмам.';
+ if(p==='reject'){
+  return {status:'ok',tag:'reject',records:[dmarc],expl:'<b>DMARC настроен строго (p=reject).</b> Письма, не прошедшие SPF/DKIM, должны отклоняться. Это лучший уровень защиты домена.'+extra};
+ }
+ if(p==='quarantine'){
+  return {status:'ok',tag:'quarantine',records:[dmarc],expl:'<b>DMARC настроен (p=quarantine).</b> Подозрительные письма отправляются в спам. Хороший уровень; со временем можно перейти на p=reject.'+extra};
+ }
+ if(p==='none'){
+  return {status:'warn',tag:'p=none',records:[dmarc],expl:'<b>DMARC в режиме мониторинга (p=none).</b> Отчёты собираются, но поддельные письма не блокируются. Когда убедитесь, что ваши рассылки проходят проверки, смените на p=quarantine или p=reject.'+extra};
+ }
+ return {status:'warn',tag:'не указана',records:[dmarc],expl:'<b>Политика DMARC не указана или нестандартна.</b> Проверьте тег p: ожидается none, quarantine или reject.'+extra};
+}
+function analyzeDkim(txts,selector){
+ if(!selector){
+  return {status:'info',tag:'не проверялся',records:[],expl:'<b>DKIM не проверялся.</b> Укажите селектор (его выдаёт почтовый провайдер, например default, google, s1) и нажмите «Проверить» ещё раз.'};
+ }
+ if(!txts.length){
+  return {status:'warn',tag:'не найден',records:[],expl:'<b>DKIM-запись не найдена</b> для селектора <code style="font-family:var(--mono);font-size:11.5px;color:#a5f3fc">'+esc(selector)+'</code>. Проверьте селектор у почтового провайдера: он может отличаться.'};
+ }
+ var rec=null;
+ for(var i=0;i<txts.length;i++){ if(/^v=DKIM1/i.test(txts[i].trim())){ rec=txts[i].trim(); break; } }
+ if(!rec) rec=txts[0].trim();
+ var pm=rec.match(/(?:^|;)\s*p=([^;]*)/i);
+ var key=pm?pm[1].trim():'';
+ if(pm && !key){
+  return {status:'warn',tag:'отозван',records:[rec],expl:'<b>DKIM-ключ пустой (p=).</b> Это означает, что ключ отозван или ещё не настроен. Проверьте DKIM в панели почтового провайдера.'};
+ }
+ return {status:'ok',tag:'есть',records:[rec],expl:'<b>DKIM-запись найдена.</b> Письма с вашего домена можно подписывать ключом селектора <code style="font-family:var(--mono);font-size:11.5px;color:#a5f3fc">'+esc(selector)+'</code>. Убедитесь, что DKIM действительно включён у провайдера.'};
+}
+
+function renderError(title,text){
+ $('resultBody').innerHTML='<div class="placeholder err"><b>'+esc(title)+'</b>'+esc(text)+'</div>';
+}
+function renderResult(domain,selector,data){
+ var mx=analyzeMx(data.mx), spf=analyzeSpf(data.txt), dmarc=analyzeDmarc(data.dmarcTxt), dkim=data.dkimTxt?analyzeDkim(data.dkimTxt,selector):analyzeDkim([],selector);
+ var items=[{k:'MX',r:mx},{k:'SPF',r:spf},{k:'DMARC',r:dmarc},{k:'DKIM',r:dkim}];
+ var bad=0,warn=0,ok=0;
+ items.forEach(function(x){ if(x.r.status==='bad') bad++; else if(x.r.status==='warn') warn++; else if(x.r.status==='ok') ok++; });
+ var cls='ok', title='', body='';
+ var problems=items.filter(function(x){return x.r.status==='bad'||x.r.status==='warn';});
+ if(bad>0){
+  cls='bad'; title='Найдены проблемы в почтовых записях';
+  body='<p>Проверьте пункты с пометкой «Опасно» и «Замечание» ниже. Домен: <b>'+esc(domain)+'</b>.</p>';
+ } else if(warn>0){
+  cls='warn'; title='Почта работает, но есть что улучшить';
+  body='<p>Критичных ошибок нет, но часть настроек стоит поправить, чтобы письма вашего домена сложнее было подделать. Домен: <b>'+esc(domain)+'</b>.</p>';
+ } else {
+  cls='ok'; title='Почтовые записи настроены хорошо';
+  body='<p>MX, SPF и DMARC в порядке'+(selector?' и DKIM найден':'')+'. Домен: <b>'+esc(domain)+'</b>.</p>';
+ }
+ if(problems.length){
+  body+='<ul>'+problems.map(function(x){return '<li><b>'+esc(x.k)+':</b> '+esc(x.r.tag)+'</li>';}).join('')+'</ul>';
+ }
+ var html='<p class="domain-line"><b>'+esc(domain)+'</b>'+(selector?' · селектор DKIM: '+esc(selector):'')+'</p>'
+  +'<div class="verdict show '+cls+'"><b>'+esc(title)+'</b>'+body+'</div>'
+  +'<div class="recs">'+items.map(function(x){
+   var r=x.r;
+   var recs=r.records&&r.records.length?esc(r.records.join('\n')):'запись не найдена';
+   return '<div class="rec '+r.status+'"><div class="rec-head"><h3>'+esc(x.k)+'</h3><span class="tag '+r.status+'">'+esc(r.tag)+'</span></div><pre class="records'+(r.records&&r.records.length?'':' empty')+'">'+recs+'</pre><p class="expl">'+r.expl+'</p></div>';
+  }).join('')+'</div>'
+  +'<p class="recs-title">Что делать</p>'
+  +'<div class="verdict show" style="border-color:var(--line);background:var(--bg2)">'
+  +'<p><b>Меняйте записи в панели DNS</b> у регистратора или почтового провайдера. Не удаляйте старые MX и TXT, пока не убедитесь, что почта работает: изменения могут примениться не сразу из-за TTL.</p>'
+  +'<p>Сначала настройте SPF и DKIM для всех легальных отправителей, затем DMARC с <code style="font-family:var(--mono);font-size:12px;color:#a5f3fc">p=none</code> для сбора отчётов, и только потом переходите на <code style="font-family:var(--mono);font-size:12px;color:#a5f3fc">p=quarantine</code> или <code style="font-family:var(--mono);font-size:12px;color:#a5f3fc">p=reject</code>.</p></div>';
+ $('resultBody').innerHTML=html;
+}
+
+async function run(){
+ if(running) return;
+ var parsed=normalizeDomain($('domain').value), sel=normalizeSelector($('selector').value);
+ var hint=$('domHint');
+ if(parsed.err){ $('domain').classList.add('err'); hint.className='hint bad'; hint.textContent=parsed.err; $('domain').focus(); return; }
+ if(!sel.ok){ $('selector').classList.add('err'); hint.className='hint bad'; hint.textContent=sel.error; $('selector').focus(); return; }
+ $('domain').classList.remove('err'); $('selector').classList.remove('err'); hint.className='hint'; hint.textContent='Проверяем '+parsed.domain+' через Cloudflare DoH.';
+ running=true; var btn=$('runBtn'); btn.disabled=true; btn.textContent='Проверяем...';
+ $('prog').classList.add('show'); $('prog').querySelector('i').style.width='15%';
+ renderError('Проверяем…','Запрашиваем MX, SPF, DMARC'+(sel.value?' и DKIM':'')+' у Cloudflare DNS-over-HTTPS.');
+ var domain=parsed.domain;
+ try{
+  var reqs=[doh(domain,'MX'),doh(domain,'TXT'),doh('_dmarc.'+domain,'TXT')];
+  if(sel.value) reqs.push(doh(sel.value+'._domainkey.'+domain,'TXT'));
+  var res=await Promise.all(reqs);
+  $('prog').querySelector('i').style.width='80%';
+  // NXDOMAIN check
+  if(res[0].Status===3||res[1].Status===3){
+   renderError('Домен не найден','Cloudflare вернул NXDOMAIN для '+domain+'. Проверьте написание домена.');
+   $('prog').classList.remove('show'); btn.disabled=false; btn.textContent='Проверить'; running=false; return;
+  }
+  var data={
+   mx:answers(res[0],15),
+   txt:answers(res[1],16).map(cleanTxt),
+   dmarcTxt:answers(res[2],16).map(cleanTxt),
+   dkimTxt:sel.value?answers(res[3],16).map(cleanTxt):[]
+  };
+  $('prog').querySelector('i').style.width='100%';
+  renderResult(domain,sel.value,data);
+ }catch(e){
+  var msg=(e&&e.name==='AbortError')?'Превышено время ожидания ответа Cloudflare DoH.':('Не удалось получить DNS-записи: '+((e&&e.message)?e.message:'ошибка сети')+'. Проверьте интернет или расширения-блокировщики.');
+  renderError('Не удалось проверить домен',msg);
+ }
+ $('prog').classList.remove('show');
+ btn.disabled=false; btn.textContent='Проверить'; running=false;
+}
+$('runBtn').addEventListener('click',run);
+$('domain').addEventListener('keydown',function(e){ if(e.key==='Enter') run(); });
+$('selector').addEventListener('keydown',function(e){ if(e.key==='Enter') run(); });
+$('domain').addEventListener('input',function(){ $('domain').classList.remove('err'); });
+$('selector').addEventListener('input',function(){ $('selector').classList.remove('err'); });
+document.querySelectorAll('.sample').forEach(function(b){
+ b.addEventListener('click',function(){
+  $('domain').value=b.getAttribute('data-d'); $('selector').value=''; $('domain').classList.remove('err'); $('selector').classList.remove('err');
+  $('domHint').className='hint'; $('domHint').textContent='Например, example.com или sub.example.com. Домен может быть любой: это публичные DNS-записи.';
+  run();
+ });
+});
+})();
+</script>
+</body>
+</html>

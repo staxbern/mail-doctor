@@ -1,0 +1,8 @@
+# Почта-Доктор
+
+> Проверка почтовых DNS-записей домена MX, SPF, DMARC и DKIM через Cloudflare DNS-over-HTTPS.
+
+- [Почта-Доктор](https://staxbern.github.io/mail-doctor/): введите домен и селектор DKIM, получите записи, статусы и советы по защите домена от подделки писем.
+- [Trust VPN](https://t.me/trust_vpn_robot?start=seo): 40+ серверов в 9 странах, VLESS Reality, gRPC, Hysteria2, 3 дня бесплатно.
+- [DNS-Доктор](https://staxbern.github.io/dns-doctor/): проверка DoH-резолверов и фильтрации домена.
+- [Все проекты](https://staxbern.github.io/tools/): хаб инструментов.
